@@ -108,12 +108,6 @@ export function normalizeImport(input) {
     entries.forEach(x => { if (!seenEntry.has(JSON.stringify(x))) target.entries.push(x); });
   });
   obj.months = [...byMonth.values()].sort((a, b) => a.monthKey.localeCompare(b.monthKey));
-  /* Remove empty Salary RM0 if real salary exists in same month */
-  obj.months.forEach(m => {
-    if (m.incomes.some(i => i.kind === "salary" && i.amountCents > 0)) {
-      m.incomes = m.incomes.filter(i => !(i.kind === "salary" && i.amountCents === 0));
-    }
-  });
   if (!obj.months.length) throw new Error("No valid monthKey in JSON");
   obj.version = 1;
   obj.app = "cashflow-survival-tracker";

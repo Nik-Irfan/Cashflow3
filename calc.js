@@ -1,4 +1,4 @@
-/* Calc: tick mechanic only. Only ticked items count. */
+/* Calc: hero totals ticked only. Wallet total all marked items. */
 export const rm = c => "RM" + (c / 100).toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export function totals(m) {
   const income = (m.incomes || []).reduce((s, i) => s + (Number(i.amountCents) || 0), 0);
@@ -13,6 +13,6 @@ export function statusText(t) {
 }
 export function methodTotals(m) {
   const out = {};
-  (m.entries || []).filter(e => e.paid).forEach(e => { out[e.method] = (out[e.method] || 0) + (Number(e.amountCents) || 0); });
+  (m.entries || []).forEach(e => { out[e.method] = (out[e.method] || 0) + (Number(e.amountCents) || 0); });
   return out;
 }

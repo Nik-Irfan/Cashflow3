@@ -6,7 +6,7 @@ export function entryEditor(m, index) {
   const e = index === null
     ? { name: "", kind: "cash", behavior: "variable", method: "Cash", dueDay: 1, amountCents: 0, paid: false }
     : { ...m.entries[index] };
-  const state = { kind: e.kind, behavior: e.behavior };
+  const form = { kind: e.kind, behavior: e.behavior };
   openSheet(`
     <h3>${index === null ? "Add item" : "Edit item"}</h3>
     <div class="field"><label>Name</label><input id="fName" value="${esc(e.name)}" placeholder="Example: Mortgage"></div>
@@ -23,11 +23,11 @@ export function entryEditor(m, index) {
     <button class="bigbtn" id="saveEntry">Save</button>
     ${index !== null ? `<button class="softbtn dangerbtn" id="deleteEntry">Delete item</button>` : ""}
     <button class="softbtn" id="cancelSheet">Cancel</button>`);
-  wireSegs(state);
+  wireSegs(form);
   document.querySelector("#fMethod").onchange = ev => {
     const md = state.data.methods.find(x => x.name === ev.target.value);
     if (md) {
-      state.kind = md.kind;
+      form.kind = md.kind;
       document.querySelectorAll('[data-seg="kind"] button').forEach(x =>
         x.className = x.dataset.val === md.kind ? "on " + x.dataset.val : "");
     }
@@ -42,7 +42,7 @@ export function entryEditor(m, index) {
     const name = document.querySelector("#fName").value.trim();
     if (!name) { toast("Put item name"); return; }
     Object.assign(e, {
-      name, kind: state.kind, behavior: state.behavior,
+      name, kind: form.kind, behavior: form.behavior,
       method: document.querySelector("#fMethod").value,
       dueDay: dayFromInput("#fDue"),
       amountCents: centsFromInput("#fAmount"),
@@ -61,7 +61,7 @@ export function incomeEditor(m, index) {
   const inc = index === null
     ? { label: "", kind: "additional", amountCents: 0, incomeDay: 1 }
     : { ...m.incomes[index] };
-  const state = { kind: inc.kind };
+  const form = { kind: inc.kind };
   openSheet(`
     <h3>${index === null ? "Add income" : "Edit income"}</h3>
     <div class="field"><label>Label</label><input id="fLabel" value="${esc(inc.label)}" placeholder="Example: Salary"></div>
@@ -73,12 +73,12 @@ export function incomeEditor(m, index) {
     <button class="bigbtn" id="saveIncome">Save</button>
     ${index !== null ? `<button class="softbtn dangerbtn" id="deleteIncome">Delete income</button>` : ""}
     <button class="softbtn" id="cancelSheet">Cancel</button>`);
-  wireSegs(state);
+  wireSegs(form);
   document.querySelector("#saveIncome").onclick = () => {
     const label = document.querySelector("#fLabel").value.trim();
     if (!label) { toast("Put label"); return; }
     Object.assign(inc, {
-      label, kind: state.kind,
+      label, kind: form.kind,
       amountCents: centsFromInput("#fAmount"),
       incomeDay: dayFromInput("#fDay") || 1
     });
@@ -93,7 +93,7 @@ export function incomeEditor(m, index) {
 /* ---------- Method editor ---------- */
 export function methodEditor(index) {
   const md = index === null ? { name: "", kind: "credit" } : { ...state.data.methods[index] };
-  const state = { kind: md.kind };
+  const form = { kind: md.kind };
   openSheet(`
     <h3>${index === null ? "Add method" : "Edit method"}</h3>
     <div class="field"><label>Name</label><input id="fName" value="${esc(md.name)}" placeholder="Example: Grab"></div>
@@ -101,18 +101,18 @@ export function methodEditor(index) {
     <button class="bigbtn" id="saveMethod">Save</button>
     ${index !== null ? `<button class="softbtn dangerbtn" id="deleteMethod">Delete method</button>` : ""}
     <button class="softbtn" id="cancelSheet">Cancel</button>`);
-  wireSegs(state);
+  wireSegs(form);
   document.querySelector("#saveMethod").onclick = () => {
     const name = document.querySelector("#fName").value.trim();
     if (!name) { toast("Put name"); return; }
     if (index === null) {
-      state.data.methods.push({ name, kind: state.kind });
+      state.data.methods.push({ name, kind: form.kind });
     } else {
       const old = state.data.methods[index].name;
-      state.data.methods[index] = { name, kind: state.kind };
+      state.data.methods[index] = { name, kind: form.kind };
       /* Rename everywhere + items follow method kind */
       state.data.months.forEach(mo => mo.entries.forEach(e => {
-        if (e.method === old) { e.method = name; e.kind = state.kind; }
+        if (e.method === old) { e.method = name; e.kind = form.kind; }
       }));
     }
     closeSheet(); render(); toast("Saved");

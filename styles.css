@@ -156,3 +156,41 @@ nav svg{width:20px;height:20px}
   .settingsgrid{grid-template-columns:minmax(0,900px);justify-content:center}
   .settingsgrid .block:last-child{grid-column:auto}
 }
+
+/* ===== v1.4 Calendar + Analytics ===== */
+.monthpick{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:800;font-size:16px;padding:10px}
+.monthpick span{color:var(--muted);font-size:18px}
+.cal-head{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.cal-head h3{margin:0}
+.cal-year{display:flex;align-items:center;gap:10px}
+.cal-months{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:16px}
+.cal-month{position:relative;padding:12px 6px;border-radius:14px;background:var(--surface2);font-weight:800}
+.cal-month.on{background:var(--deep);color:#fff}
+.cal-dot{position:absolute;left:50%;bottom:5px;width:5px;height:5px;margin-left:-2px;border-radius:50%;background:var(--cash)}
+.cal-month.on .cal-dot{background:var(--bright)}
+.cal-title{margin:20px 0 8px;font-size:17px}
+.cal-week,.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cal-week span{text-align:center;color:var(--muted);font-size:11px;font-weight:800;padding:4px 0}
+.cal-day{min-height:58px;border-radius:14px;background:var(--surface2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-weight:800}
+.cal-day small{font-size:10px;color:var(--credit);font-weight:800}
+.cal-day .done-text{color:var(--cash)}
+.cal-day.on{background:var(--deep);color:#fff}
+.cal-day.on small{color:var(--bright)}
+.cal-day.today{outline:2px solid var(--cash);outline-offset:-2px}
+.cal-list{margin-top:18px}
+.cal-list .row{border-bottom:1px solid var(--line)}
+.cal-list .empty{padding:16px 0}
+.analyticsgrid{display:grid;gap:22px;margin-top:24px}
+.analyticsgrid section.block{margin-top:0}
+.chart-panel{padding:18px}
+.chart-summary{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:8px}
+.chart-summary small{display:block;color:var(--muted);font-size:12px;font-weight:700}
+.chart-summary b{font-size:26px;letter-spacing:-.03em}
+.linechart{width:100%;height:auto;display:block}
+.chart-grid{stroke:var(--line);stroke-width:1}
+.chart-label{fill:var(--muted);font-size:13px;font-weight:700}
+.analytics-select{width:100%;padding:14px 16px;border-radius:16px;border:1px solid var(--line);background:var(--surface2);font-weight:800;margin-bottom:16px}
+@media (min-width:1024px){
+  .analyticsgrid{grid-template-columns:minmax(0,1.25fr) minmax(340px,.75fr);align-items:start}
+  .sheet{max-width:680px}
+}

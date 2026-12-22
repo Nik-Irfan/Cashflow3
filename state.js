@@ -16,7 +16,8 @@ export const state = {
   data: savedData,
   key: startKey,
   view: "month",        /* month | timeline | trend | settings */
-  trendMetric: "cash"   /* cash | credit | overall */
+  trendMetric: "cash",  /* cash | credit | overall */
+  expenseTrend: ""      /* selected variable expense name */
 };
 
 let renderFn = () => {};

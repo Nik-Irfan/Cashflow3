@@ -6,6 +6,7 @@ import { ensureMonth, save, monthKeyOf } from "./store.js";
 import { rm, totals, statusText } from "./calc.js";
 import { icons, monthName, animateNumbers } from "./ui.js";
 import { viewMonth, viewTimeline, viewTrend, viewSettings } from "./views.js";
+import { openCalendar } from "./calendar.js";
 
 const app = document.querySelector("#app");
 
@@ -21,7 +22,7 @@ function render() {
     </div>
     <div class="monthbar">
       <button class="iconbtn" id="prev" aria-label="Previous month">‹</button>
-      <b>${monthName(state.key)}</b>
+      <button class="monthpick" id="monthPick" aria-label="Open calendar">${monthName(state.key)}<span>⌄</span></button>
       <button class="iconbtn" id="next" aria-label="Next month">›</button>
     </div>
     </header>
@@ -52,12 +53,13 @@ function render() {
     <div id="content"></div>
     </div>
   </main>
-  <nav>${["month", "timeline", "trend", "settings"].map(v =>
-    `<button data-view="${v}" class="${state.view === v ? "on" : ""}">${icons[v]}${v[0].toUpperCase() + v.slice(1)}</button>`).join("")}
+  <nav>${[["month","Month"],["timeline","Timeline"],["trend","Analytics"],["settings","Settings"]].map(([v,label]) =>
+    `<button data-view="${v}" class="${state.view === v ? "on" : ""}">${icons[v]}${label}</button>`).join("")}
   </nav>`;
 
   document.querySelector("#prev").onclick = () => shiftMonth(-1);
   document.querySelector("#next").onclick = () => shiftMonth(1);
+  document.querySelector("#monthPick").onclick = openCalendar;
   document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => { state.view = b.dataset.view; render(); });
   ({ month: viewMonth, timeline: viewTimeline, trend: viewTrend, settings: viewSettings })[state.view](m, t);
   animateNumbers();

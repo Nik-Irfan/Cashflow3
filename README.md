@@ -1,6 +1,6 @@
 # Cashflow Survival Tracker
 
-GitHub Pages version v1.3. Desktop and mobile layout. Empty data. No hard-coded personal data.
+GitHub Pages version v1.4. Desktop and mobile layout. Empty data. No hard-coded personal data.
 All files flat in one folder. No subfolders.
 
 ## Files
@@ -28,3 +28,8 @@ Settings > Export everything as backup. Import JSON to restore.
 Settings > Download JSON template + Copy AI instruction for AI.
 
 Settings order: Methods / wallets top, Data Management accordion bottom.
+- calendar.js  : month selector calendar, quick jump, pending per date
+- chart.js     : clean SVG line graph for Analytics
+
+Analytics: Cash/Credit/Overall line graph + variable expense dropdown graph.
+Wallet summary: total marked items per method, separate Grab/Ewallet.
