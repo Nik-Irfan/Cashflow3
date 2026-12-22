@@ -1,6 +1,6 @@
 # Cashflow Survival Tracker
 
-GitHub Pages version v1.2. Desktop and mobile layout. Empty data. No hard-coded personal data.
+GitHub Pages version v1.3. Desktop and mobile layout. Empty data. No hard-coded personal data.
 All files flat in one folder. No subfolders.
 
 ## Files
@@ -14,6 +14,7 @@ All files flat in one folder. No subfolders.
 - calc.js      : tick calculation. Cash I have, Credit used, Overall
 - template.js  : JSON template and AI instruction
 - ui.js        : icons, toast, animated numbers, bottom sheet helpers
+- version.js   : app release version shown in Settings
 
 ## Upload to GitHub
 1. Unzip.
@@ -25,3 +26,5 @@ All files flat in one folder. No subfolders.
 Saves in browser localStorage. Clear browser data can delete it.
 Settings > Export everything as backup. Import JSON to restore.
 Settings > Download JSON template + Copy AI instruction for AI.
+
+Settings order: Methods / wallets top, Data Management accordion bottom.

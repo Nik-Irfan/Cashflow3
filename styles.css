@@ -139,3 +139,20 @@ nav svg{width:20px;height:20px}
   .monthgrid{grid-template-columns:330px minmax(0,1fr)}
   .trend-panel{grid-template-columns:repeat(2,1fr)}
 }
+
+/* ===== v1.3 Settings: Methods top, Data Management accordion bottom ===== */
+.settingsgrid{display:grid;gap:22px;margin-top:24px}
+.settingsgrid section.block{margin-top:0}
+.accordion summary{display:flex;align-items:center;gap:12px;padding:18px;cursor:pointer;list-style:none;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.accordion summary::-webkit-details-marker{display:none}
+.accordion summary b{font-size:17px;display:block}
+.accordion summary small{color:var(--muted);font-size:12px;font-weight:600;display:block;margin-top:3px}
+.accordion-chev{font-size:24px;font-weight:800;color:var(--muted);transition:transform .2s}
+.accordion[open] .accordion-chev{transform:rotate(90deg)}
+.accordion[open] summary{border-radius:var(--radius) var(--radius) 0 0;border-bottom:0}
+.accordion-body{border-radius:0 0 var(--radius) var(--radius)}
+.version{text-align:center;color:var(--muted);font-size:13px;font-weight:700;margin:2px 0 0}
+@media (min-width:1024px){
+  .settingsgrid{grid-template-columns:minmax(0,900px);justify-content:center}
+  .settingsgrid .block:last-child{grid-column:auto}
+}

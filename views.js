@@ -1,21 +1,22 @@
 /* Views: Month, Timeline, Trend, Settings screens */
 import { state, render } from "./state.js";
-import { save } from "./store.js";
+import { save, normalizeImport } from "./store.js";
 import { rm, totals, methodTotals } from "./calc.js";
 import { aiInstruction, template, download } from "./template.js";
 import { esc, icons, monthName, toast } from "./ui.js";
 import { entryEditor, incomeEditor, methodEditor } from "./editors.js";
+import { APP_VERSION } from "./version.js";
 
 export function viewMonth(m) {
-  const sorted = m.entries.map((e, i) => ({ e, i }))
-    .sort((a, b) => (a.e.dueDay || 99) - (b.e.dueDay || 99) || a.e.name.localeCompare(b.e.name));
+  const sorted = (m.entries || []).map((e, i) => ({ e, i }))
+    .sort((a, b) => (a.e.dueDay || 99) - (b.e.dueDay || 99) || String(a.e.name || "").localeCompare(String(b.e.name || "")));
   const wallets = methodTotals(m);
   document.querySelector("#content").innerHTML = `
     <div class="monthgrid">
     <section class="block income-block">
       <div class="blockhead"><h2>Income</h2><span>Tap to edit</span></div>
       <div class="panel">
-        ${m.incomes.map((inc, i) => `
+        ${(m.incomes || []).map((inc, i) => `
           <button class="row" data-income="${i}">
             <span class="grow"><span class="name">${esc(inc.label)}</span>
             <span class="meta">Day ${inc.incomeDay || "-"} · ${inc.kind}</span></span>
@@ -74,8 +75,8 @@ export function viewMonth(m) {
 /* ---------- Timeline view ---------- */
 export function viewTimeline(m) {
   const events = [
-    ...m.incomes.map(i => ({ day: i.incomeDay || 1, label: i.label, amount: i.amountCents, type: "income", paid: true })),
-    ...m.entries.map(e => ({ day: e.dueDay || 99, label: e.name, amount: e.amountCents, type: e.kind, paid: e.paid, method: e.method }))
+    ...(m.incomes || []).map(i => ({ day: i.incomeDay || 1, label: i.label, amount: i.amountCents, type: "income", paid: true })),
+    ...(m.entries || []).map(e => ({ day: e.dueDay || 99, label: e.name, amount: e.amountCents, type: e.kind, paid: e.paid, method: e.method }))
   ].sort((a, b) => a.day - b.day);
   let cash = 0, credit = 0;
   document.querySelector("#content").innerHTML = `
@@ -127,31 +128,12 @@ export function viewTrend() {
 
 /* ---------- Settings view ---------- */
 export function viewSettings() {
+  const totalItems = state.data.months.reduce((s, m) => s + (m.entries || []).length, 0);
+  const current = state.data.months.find(m => m.monthKey === state.key);
+  const currentItems = current ? (current.entries || []).length : 0;
+  const dataOpen = localStorage.getItem("cashflow-data-open") !== "0";
   document.querySelector("#content").innerHTML = `
     <div class="settingsgrid">
-    <section class="block">
-      <div class="blockhead"><h2>Backup</h2><span>Data stays in this browser</span></div>
-      <div class="panel">
-        <button class="setrow" id="exportAll"><span class="grow"><b>Export everything</b><p>Download all months as JSON backup.</p></span><span class="chev">›</span></button>
-        <button class="setrow" id="exportYear"><span class="grow"><b>Export this year</b><p>Only ${state.key.slice(0, 4)} months.</p></span><span class="chev">›</span></button>
-        <div class="setrow"><span class="grow"><b>Export date range</b><p>Choose start and end month.</p>
-          <span class="two" style="margin-top:10px">
-            <input type="month" id="rangeFrom" value="${state.key}" style="padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--surface2)">
-            <input type="month" id="rangeTo" value="${state.key}" style="padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--surface2)">
-          </span></span></div>
-        <button class="setrow" id="exportRange"><span class="grow"><b>Download range</b></span><span class="chev">›</span></button>
-        <label class="setrow" style="cursor:pointer"><span class="grow"><b>Import JSON</b><p>Restore backup or AI-made JSON. This replaces current data.</p></span><span class="chev">›</span>
-          <input type="file" id="importFile" accept="*/*" hidden></label>
-      </div>
-    </section>
-
-    <section class="block">
-      <div class="blockhead"><h2>For AI</h2><span>Make JSON from your sheet</span></div>
-      <div class="panel">
-        <button class="setrow" id="dlTemplate"><span class="grow"><b>Download JSON template</b><p>Give this file to AI with your data.</p></span><span class="chev">›</span></button>
-        <button class="setrow" id="copyAi"><span class="grow"><b>Copy AI instruction</b><p>Paste instruction + template + your data to AI.</p></span><span class="chev">›</span></button>
-      </div>
-    </section>
 
     <section class="block">
       <div class="blockhead"><h2>Methods / wallets</h2><span>Tap to edit</span></div>
@@ -164,10 +146,41 @@ export function viewSettings() {
           </button>`).join("")}
       </div>
       <button class="softbtn" id="addMethod">+ Add method</button>
-      <p class="empty">Clear browser data can delete this app data.<br>Export backup regularly.</p>
     </section>
+
+    <section class="block">
+      <details class="accordion" id="dataAccordion" ${dataOpen ? "open" : ""}>
+        <summary>
+          <span class="grow"><b>Data Management</b>
+          <small>Import, export, backup, AI template</small></span>
+          <span class="accordion-chev">›</span>
+        </summary>
+        <div class="panel accordion-body">
+          <div class="setrow"><span class="grow"><b>Current data</b>
+            <p>${state.data.months.length} month(s) · ${totalItems} item(s) total · ${monthName(state.key)}: ${currentItems} item(s)</p></span></div>
+          <button class="setrow" id="exportAll"><span class="grow"><b>Export everything</b><p>Download all months as JSON backup.</p></span><span class="chev">›</span></button>
+          <button class="setrow" id="exportYear"><span class="grow"><b>Export this year</b><p>Only ${state.key.slice(0, 4)} months.</p></span><span class="chev">›</span></button>
+          <div class="setrow"><span class="grow"><b>Export date range</b><p>Choose start and end month.</p>
+            <span class="two" style="margin-top:10px">
+              <input type="month" id="rangeFrom" value="${state.key}" style="padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--surface2)">
+              <input type="month" id="rangeTo" value="${state.key}" style="padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--surface2)">
+            </span></span></div>
+          <button class="setrow" id="exportRange"><span class="grow"><b>Download range</b></span><span class="chev">›</span></button>
+          <label class="setrow" style="cursor:pointer"><span class="grow"><b>Import JSON</b><p>Restore backup or AI-made JSON. This replaces current data.</p></span><span class="chev">›</span>
+            <input type="file" id="importFile" accept="*/*" hidden></label>
+          <button class="setrow" id="dlTemplate"><span class="grow"><b>Download JSON template</b><p>Give this file to AI with your data.</p></span><span class="chev">›</span></button>
+          <button class="setrow" id="copyAi"><span class="grow"><b>Copy AI instruction</b><p>Paste instruction + template + your data to AI.</p></span><span class="chev">›</span></button>
+          <p class="empty">Clear browser data can delete this app data.<br>Export backup regularly.</p>
+        </div>
+      </details>
+    </section>
+
+    <p class="version">Cashflow Survival Tracker · Release ${APP_VERSION}</p>
     </div>`;
 
+  document.querySelector("#dataAccordion").addEventListener("toggle", e => {
+    localStorage.setItem("cashflow-data-open", e.target.open ? "1" : "0");
+  });
   const stamp = () => new Date().toISOString();
   document.querySelector("#exportAll").onclick = () => download("cashflow-export.json", { ...state.data, exportedAt: stamp() });
   document.querySelector("#exportYear").onclick = () => {
@@ -183,38 +196,23 @@ export function viewSettings() {
     if (!file) return;
     try {
       const text = (await file.text()).replace(/^\uFEFF/, "").trim();
-      const obj = JSON.parse(text);
-      if (!obj || !Array.isArray(obj.months) || !obj.months.length) {
-        throw new Error("No months in JSON");
-      }
-      if (!Array.isArray(obj.methods) || !obj.methods.length) {
-        obj.methods = [
-          { name: "Cash", kind: "cash" }, { name: "Credit", kind: "credit" },
-          { name: "Grab", kind: "credit" }, { name: "Ewallet", kind: "credit" }
-        ];
-      }
-      /* Normalise so missing fields do not break the app */
-      obj.months.forEach(m => {
-        m.incomes = Array.isArray(m.incomes) ? m.incomes : [];
-        m.entries = Array.isArray(m.entries) ? m.entries : [];
-        m.incomes.forEach(i => { i.amountCents = Number(i.amountCents) || 0; });
-        m.entries.forEach(en => {
-          en.amountCents = Number(en.amountCents) || 0;
-          en.paid = Boolean(en.paid);
-        });
-      });
-      obj.months.sort((a, b) => a.monthKey.localeCompare(b.monthKey));
+      const obj = normalizeImport(JSON.parse(text));
       state.data = obj;
-      /* Jump to imported month. Example: today Dec 2026, import Jan 2027,
-         app must open Jan 2027, not stay on empty Dec 2026. */
-      const importedKeys = obj.months.map(m => m.monthKey);
-      if (!importedKeys.includes(state.key)) {
-        state.key = importedKeys[importedKeys.length - 1];
+      /* Open imported month with items.
+         If current month in file is empty but another month has items, jump there. */
+      const withItems = obj.months.filter(m => m.entries.length);
+      const currentMonth = obj.months.find(m => m.monthKey === state.key);
+      if (!currentMonth || (!currentMonth.entries.length && withItems.length)) {
+        state.key = (withItems[withItems.length - 1] || obj.months[obj.months.length - 1]).monthKey;
       }
       save(state.data);
       state.view = "month";
       render();
-      toast("Import done: " + monthName(state.key));
+      const selected = obj.months.find(m => m.monthKey === state.key);
+      const count = selected ? selected.entries.length : 0;
+      toast(count
+        ? `Import done: ${monthName(state.key)}, ${count} items`
+        : `Imported ${monthName(state.key)}, but 0 items found`);
     } catch (err) {
       console.error(err);
       toast("Import failed: not valid JSON");
