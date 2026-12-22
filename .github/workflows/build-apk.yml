@@ -1,0 +1,90 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Extract uploaded zip
+        run: |
+          rm -rf app-src www
+          mkdir app-src www
+          ZIP=$(ls cashflow-android-github-v*.zip 2>/dev/null | sort -V | tail -1)
+          if [ -z "$ZIP" ]; then ZIP=$(ls *.zip 2>/dev/null | head -1); fi
+          if [ -n "$ZIP" ]; then
+            echo "Using $ZIP"
+            unzip -o "$ZIP" -d app-src
+          else
+            cp index.html styles.css *.js app-src/
+          fi
+          cp app-src/index.html app-src/styles.css app-src/*.js www/
+          ls www
+
+      - name: Install Capacitor
+        run: |
+          npm init -y
+          npm install @capacitor/core@^7 @capacitor/cli@^7 @capacitor/android@^7 @capacitor/filesystem@^7 @capacitor/share@^7
+
+      - name: Create Android project
+        run: |
+          cat > capacitor.config.json <<'JSON'
+          {
+            "appId": "com.nikirfan.cashflowsurvival",
+            "appName": "Cashflow Survival",
+            "webDir": "www"
+          }
+          JSON
+          npx cap add android
+          npx cap sync android
+
+      - name: Set APK version
+        run: |
+          VERSION=$(grep -o 'v[0-9][0-9.]*' app-src/version.js | head -1)
+          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
+          sed -i "s/versionName \"[^\"]*\"/versionName \"${VERSION#v}\"/" android/app/build.gradle
+          grep versionName android/app/build.gradle
+
+      - name: Build APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
+
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk "cashflow-survival-${APP_VERSION}.apk"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: cashflow-survival-${{ env.APP_VERSION }}-apk
+          path: cashflow-survival-${{ env.APP_VERSION }}.apk
+          if-no-files-found: error
+          retention-days: 14
