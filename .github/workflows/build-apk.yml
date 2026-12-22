@@ -65,6 +65,15 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: Add Android widgets
+        run: |
+          if [ -d app-src/android-widget ]; then
+            cp -r app-src/android-widget/java/* android/app/src/main/java/
+            cp -r app-src/android-widget/res/* android/app/src/main/res/
+            python3 app-src/android-widget/patch_android.py android/app/src/main/AndroidManifest.xml
+          fi
+          find android/app/src/main/java -name "*.java" -print
+
       - name: Set APK version
         run: |
           VERSION=$(grep -o 'v[0-9][0-9.]*' app-src/version.js | head -1)
