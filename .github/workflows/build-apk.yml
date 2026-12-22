@@ -144,7 +144,14 @@ jobs:
             exit 1
           fi
           echo "Signing key source: $KEY_SOURCE"
-          keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android | grep -E "Alias name|SHA256:" | head -2
+          EXPECTED_SHA256="6A:1A:19:CC:F6:24:55:C3:B9:71:35:F9:9C:DE:3C:C8:4D:EE:C3:F4:D8:4B:9F:7A:58:72:CA:D8:20:FB:D4:6B"
+          ACTUAL_SHA256=$(keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android | awk '/SHA256:/{print $2; exit}')
+          echo "Signing SHA256: $ACTUAL_SHA256"
+          if [ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]; then
+            echo "ERROR: Signing key changed. Expected $EXPECTED_SHA256"
+            echo "Refusing build. Different key forces uninstall and data loss."
+            exit 1
+          fi
 
       - name: Save signing key to repo
         run: |
