@@ -21,6 +21,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -81,7 +83,10 @@ jobs:
           MAJOR=${NUM%%.*}
           REST=${NUM#*.}
           MINOR=${REST%%.*}
-          CODE=$((MAJOR * 1000 + MINOR * 10))
+          PATCH=${REST#*.}
+          if [ "$PATCH" = "$REST" ]; then PATCH=0; fi
+          PATCH=${PATCH%%.*}
+          CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))
           echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
           sed -i "s/versionCode [0-9]*/versionCode $CODE/" android/app/build.gradle
           sed -i "s/versionName \"[^\"]*\"/versionName \"$NUM\"/" android/app/build.gradle
@@ -90,16 +95,70 @@ jobs:
       - name: Prepare fixed debug key
         run: |
           mkdir -p ~/.android
-          if [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v -keystore debug.keystore -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US"
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add debug.keystore
-            git commit -m "Add fixed debug key [skip ci]"
-            git push origin HEAD:main
+          KEY_SOURCE=""
+          valid_key() {
+            keytool -list -keystore "$1" -alias androiddebugkey -storepass android >/dev/null 2>&1
+          }
+          # 1. Key in repo root now
+          if [ -f debug.keystore ] && valid_key debug.keystore; then
+            cp debug.keystore ~/.android/debug.keystore
+            KEY_SOURCE="repo root (current)"
           fi
-          cp debug.keystore ~/.android/debug.keystore
-          ls -l debug.keystore
+          # 2. Key deleted from repo but still in git history
+          if [ -z "$KEY_SOURCE" ]; then
+            for path in debug.keystore app-src/debug.keystore; do
+              for commit in $(git log --all --format=%H -- "$path"); do
+                if git cat-file -e "$commit:$path" 2>/dev/null; then
+                  git show "$commit:$path" > /tmp/recovered.keystore
+                  if valid_key /tmp/recovered.keystore; then
+                    cp /tmp/recovered.keystore ~/.android/debug.keystore
+                    KEY_SOURCE="repo history $path at ${commit:0:7}"
+                    break 2
+                  fi
+                fi
+              done
+            done
+          fi
+          # 3. Key inside uploaded zip
+          if [ -z "$KEY_SOURCE" ] && [ -f app-src/debug.keystore ] && valid_key app-src/debug.keystore; then
+            cp app-src/debug.keystore ~/.android/debug.keystore
+            KEY_SOURCE="uploaded zip"
+          fi
+          # 4. Key inside old zip committed in repo history
+          if [ -z "$KEY_SOURCE" ]; then
+            for commit in $(git log --all --format=%H -- '*.zip'); do
+              for zpath in $(git ls-tree -r --name-only "$commit" | grep -E '\.zip$' || true); do
+                git show "$commit:$zpath" > /tmp/old.zip 2>/dev/null || continue
+                if unzip -p /tmp/old.zip debug.keystore > /tmp/recovered.keystore 2>/dev/null \
+                    && valid_key /tmp/recovered.keystore; then
+                  cp /tmp/recovered.keystore ~/.android/debug.keystore
+                  KEY_SOURCE="old zip in repo history $zpath at ${commit:0:7}"
+                  break 2
+                fi
+              done
+            done
+          fi
+          if [ -z "$KEY_SOURCE" ]; then
+            echo "ERROR: No signing key found in repo, repo history, or zip."
+            echo "Refusing to generate new key. New key forces uninstall."
+            exit 1
+          fi
+          echo "Signing key source: $KEY_SOURCE"
+          keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android | grep -E "Alias name|SHA256:" | head -2
+
+      - name: Save signing key to repo
+        run: |
+          if [ -f debug.keystore ] && cmp -s debug.keystore ~/.android/debug.keystore; then
+            echo "Signing key already saved in repo root"
+            exit 0
+          fi
+          cp ~/.android/debug.keystore debug.keystore
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add debug.keystore
+          git commit -m "Save fixed Android signing key [skip ci]" || exit 0
+          git push origin "HEAD:${{ github.ref_name }}" \
+            || echo "WARNING: could not push signing key. Keep debug.keystore in zip."
 
       - name: Build APK
         run: |
