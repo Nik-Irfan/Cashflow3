@@ -15,6 +15,7 @@ function render() {
   save(state.data);
   app.innerHTML = `
   <main class="wrap">
+    <header class="header">
     <div class="top">
       <div><h1>Cashflow Survival</h1><p>Tick only what already paid</p></div>
     </div>
@@ -23,7 +24,10 @@ function render() {
       <b>${monthName(state.key)}</b>
       <button class="iconbtn" id="next" aria-label="Next month">›</button>
     </div>
+    </header>
 
+    <div class="layout">
+    <aside class="summary">
     <section class="hero">
       <div class="label"><span class="dot" style="background:var(--bright)"></span>Cash I have</div>
       <div class="big ${t.cash < 0 ? "neg" : ""}" data-cents="${t.cash}">${rm(t.cash)}</div>
@@ -43,8 +47,10 @@ function render() {
         <div class="note">Cash minus credit</div>
       </div>
     </div>
+    </aside>
 
     <div id="content"></div>
+    </div>
   </main>
   <nav>${["month", "timeline", "trend", "settings"].map(v =>
     `<button data-view="${v}" class="${state.view === v ? "on" : ""}">${icons[v]}${v[0].toUpperCase() + v.slice(1)}</button>`).join("")}

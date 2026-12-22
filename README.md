@@ -1,6 +1,6 @@
 # Cashflow Survival Tracker
 
-GitHub Pages version. Empty data. No hard-coded personal data.
+GitHub Pages version v1.2. Desktop and mobile layout. Empty data. No hard-coded personal data.
 All files flat in one folder. No subfolders.
 
 ## Files

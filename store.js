@@ -27,7 +27,7 @@ export function ensureMonth(data, key) {
   const prev = [...data.months].filter(x => x.monthKey < key)
     .sort((a, b) => b.monthKey.localeCompare(a.monthKey))[0];
   if (prev) {
-    m = JSON.parse(JSON.stringify(prev));
+    m = structuredClone(prev);
     m.monthKey = key;
     m.incomes = m.incomes.filter(i => i.kind === "salary");
     if (!m.incomes.length) m.incomes = [{ label: "Salary", kind: "salary", amountCents: 0, incomeDay: 1 }];

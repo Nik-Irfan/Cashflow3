@@ -86,3 +86,56 @@ nav svg{width:20px;height:20px}
 .setrow b{font-size:15px}.setrow p{margin:3px 0 0;color:var(--muted);font-size:12px;font-weight:600;line-height:1.45}
 .chev{color:var(--muted);font-size:20px;font-weight:800}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;background:var(--deep);color:#fff;padding:12px 18px;border-radius:999px;font-weight:800;font-size:14px;z-index:40;box-shadow:var(--shadow)}
+
+/* ===== Layout structure: mobile first ===== */
+.header{display:block}
+.layout{display:block}
+.summary{display:block}
+.monthgrid,.settingsgrid{display:block}
+
+/* ===== Tablet ===== */
+@media (min-width:700px){
+  .wrap{max-width:780px;padding:26px 24px 110px}
+  .summary{display:grid;grid-template-columns:1.45fr 1fr;gap:14px;align-items:stretch}
+  .summary .grid2{margin-top:0;display:grid;grid-template-columns:1fr;gap:14px}
+  .summary .card{display:flex;flex-direction:column;justify-content:center}
+}
+
+/* ===== Desktop ===== */
+@media (min-width:1024px){
+  .wrap{max-width:1240px;padding:34px 36px 56px 150px}
+  .header{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:18px}
+  .top{margin:0}
+  .top h1{font-size:22px;letter-spacing:-.02em}
+  .top p{font-size:13px}
+  .monthbar{width:380px;margin:0;flex:0 0 auto}
+  .summary{display:grid;grid-template-columns:1.55fr 1fr;gap:16px}
+  .hero{padding:26px 28px}
+  .hero .big{font-size:58px}
+  .summary .grid2{margin-top:0;grid-template-columns:1fr 1fr;gap:16px}
+  .card{padding:20px}
+  section.block{margin-top:0}
+  .monthgrid{display:grid;grid-template-columns:380px minmax(0,1fr);gap:22px;align-items:start;margin-top:24px;
+    grid-template-areas:"income items" "wallet items"}
+  .income-block{grid-area:income}
+  .items-block{grid-area:items}
+  .wallet-block{grid-area:wallet}
+  .row{padding:16px 18px}
+  .row:hover,.setrow:hover{background:var(--surface2)}
+  .timeline-block{max-width:900px;margin:24px auto 0}
+  .running{display:grid;grid-template-columns:repeat(3,auto);gap:18px;text-align:left}
+  .trend-panel{display:grid;grid-template-columns:repeat(3,1fr);background:transparent;border:0;overflow:visible;gap:14px}
+  .trend-panel .row{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:18px}
+  .settingsgrid{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start;margin-top:24px}
+  .settingsgrid .block:last-child{grid-column:1/-1}
+  nav{left:28px;top:50%;bottom:auto;transform:translateY(-50%);flex-direction:column;padding:8px}
+  nav button{flex-direction:row;justify-content:flex-start;gap:10px;padding:13px 18px;font-size:13px;min-width:104px}
+  .overlay{align-items:center;padding:24px}
+  .sheet{border-radius:28px;max-width:580px}
+  .handle{display:none}
+  .toast{bottom:34px}
+}
+@media (min-width:1024px) and (max-width:1180px){
+  .monthgrid{grid-template-columns:330px minmax(0,1fr)}
+  .trend-panel{grid-template-columns:repeat(2,1fr)}
+}

@@ -11,7 +11,8 @@ export function viewMonth(m) {
     .sort((a, b) => (a.e.dueDay || 99) - (b.e.dueDay || 99) || a.e.name.localeCompare(b.e.name));
   const wallets = methodTotals(m);
   document.querySelector("#content").innerHTML = `
-    <section class="block">
+    <div class="monthgrid">
+    <section class="block income-block">
       <div class="blockhead"><h2>Income</h2><span>Tap to edit</span></div>
       <div class="panel">
         ${m.incomes.map((inc, i) => `
@@ -24,7 +25,7 @@ export function viewMonth(m) {
       <button class="softbtn" id="addIncome">+ Add income</button>
     </section>
 
-    <section class="block">
+    <section class="block items-block">
       <div class="blockhead"><h2>Items</h2><span>By due date · tick when paid</span></div>
       <div class="panel">
         ${sorted.length ? sorted.map(({ e, i }) => `
@@ -45,7 +46,7 @@ export function viewMonth(m) {
       <button class="bigbtn" id="addEntry">+ Add item</button>
     </section>
 
-    <section class="block">
+    <section class="block wallet-block">
       <div class="blockhead"><h2>Wallet summary</h2><span>Ticked only</span></div>
       <div class="panel">
         ${Object.keys(wallets).length ? Object.entries(wallets).map(([name, v]) => {
@@ -57,7 +58,8 @@ export function viewMonth(m) {
             <span class="rowamount">${rm(v)}</span></div>`;
         }).join("") : `<div class="empty">Tick an item to see wallet total.</div>`}
       </div>
-    </section>`;
+    </section>
+    </div>`;
 
   document.querySelectorAll("[data-tick]").forEach(b => b.onclick = () => {
     const e = m.entries[Number(b.dataset.tick)];
@@ -77,7 +79,7 @@ export function viewTimeline(m) {
   ].sort((a, b) => a.day - b.day);
   let cash = 0, credit = 0;
   document.querySelector("#content").innerHTML = `
-    <section class="block">
+    <section class="block timeline-block">
       <div class="blockhead"><h2>Timeline</h2><span>Running balance, ticked only</span></div>
       <div class="panel">
       ${events.length ? events.map(e => {
@@ -107,7 +109,7 @@ export function viewTrend() {
         ${["cash", "credit", "overall"].map(k =>
           `<button data-metric="${k}" class="${state.trendMetric === k ? "on" : ""}">${k[0].toUpperCase() + k.slice(1)}</button>`).join("")}
       </div>
-      <div class="panel">
+      <div class="panel trend-panel">
       ${rows.map(r => `
         <button class="row" data-month="${r.key}" style="display:block">
           <span style="display:flex;justify-content:space-between;align-items:center">
@@ -126,6 +128,7 @@ export function viewTrend() {
 /* ---------- Settings view ---------- */
 export function viewSettings() {
   document.querySelector("#content").innerHTML = `
+    <div class="settingsgrid">
     <section class="block">
       <div class="blockhead"><h2>Backup</h2><span>Data stays in this browser</span></div>
       <div class="panel">
@@ -138,7 +141,7 @@ export function viewSettings() {
           </span></span></div>
         <button class="setrow" id="exportRange"><span class="grow"><b>Download range</b></span><span class="chev">›</span></button>
         <label class="setrow" style="cursor:pointer"><span class="grow"><b>Import JSON</b><p>Restore backup or AI-made JSON. This replaces current data.</p></span><span class="chev">›</span>
-          <input type="file" id="importFile" accept="application/json,.json" hidden></label>
+          <input type="file" id="importFile" accept="*/*" hidden></label>
       </div>
     </section>
 
@@ -162,7 +165,8 @@ export function viewSettings() {
       </div>
       <button class="softbtn" id="addMethod">+ Add method</button>
       <p class="empty">Clear browser data can delete this app data.<br>Export backup regularly.</p>
-    </section>`;
+    </section>
+    </div>`;
 
   const stamp = () => new Date().toISOString();
   document.querySelector("#exportAll").onclick = () => download("cashflow-export.json", { ...state.data, exportedAt: stamp() });
@@ -175,11 +179,48 @@ export function viewSettings() {
     download("cashflow-range.json", { ...state.data, months: state.data.months.filter(m => m.monthKey >= from && m.monthKey <= to), exportedAt: stamp() });
   };
   document.querySelector("#importFile").onchange = async e => {
+    const file = e.target.files[0];
+    if (!file) return;
     try {
-      const obj = JSON.parse(await e.target.files[0].text());
-      if (!obj || !Array.isArray(obj.months) || !Array.isArray(obj.methods)) throw new Error("bad");
-      state.data = obj; save(state.data); state.view = "month"; render(); toast("Import done");
-    } catch { toast("JSON not valid"); }
+      const text = (await file.text()).replace(/^\uFEFF/, "").trim();
+      const obj = JSON.parse(text);
+      if (!obj || !Array.isArray(obj.months) || !obj.months.length) {
+        throw new Error("No months in JSON");
+      }
+      if (!Array.isArray(obj.methods) || !obj.methods.length) {
+        obj.methods = [
+          { name: "Cash", kind: "cash" }, { name: "Credit", kind: "credit" },
+          { name: "Grab", kind: "credit" }, { name: "Ewallet", kind: "credit" }
+        ];
+      }
+      /* Normalise so missing fields do not break the app */
+      obj.months.forEach(m => {
+        m.incomes = Array.isArray(m.incomes) ? m.incomes : [];
+        m.entries = Array.isArray(m.entries) ? m.entries : [];
+        m.incomes.forEach(i => { i.amountCents = Number(i.amountCents) || 0; });
+        m.entries.forEach(en => {
+          en.amountCents = Number(en.amountCents) || 0;
+          en.paid = Boolean(en.paid);
+        });
+      });
+      obj.months.sort((a, b) => a.monthKey.localeCompare(b.monthKey));
+      state.data = obj;
+      /* Jump to imported month. Example: today Dec 2026, import Jan 2027,
+         app must open Jan 2027, not stay on empty Dec 2026. */
+      const importedKeys = obj.months.map(m => m.monthKey);
+      if (!importedKeys.includes(state.key)) {
+        state.key = importedKeys[importedKeys.length - 1];
+      }
+      save(state.data);
+      state.view = "month";
+      render();
+      toast("Import done: " + monthName(state.key));
+    } catch (err) {
+      console.error(err);
+      toast("Import failed: not valid JSON");
+    } finally {
+      e.target.value = "";
+    }
   };
   document.querySelector("#dlTemplate").onclick = () => download("cashflow-template.json", template);
   document.querySelector("#copyAi").onclick = async () => {
