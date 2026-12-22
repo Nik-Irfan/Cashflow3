@@ -144,7 +144,7 @@ jobs:
             exit 1
           fi
           echo "Signing key source: $KEY_SOURCE"
-          EXPECTED_SHA256="6A:1A:19:CC:F6:24:55:C3:B9:71:35:F9:9C:DE:3C:C8:4D:EE:C3:F4:D8:4B:9F:7A:58:72:CA:D8:20:FB:D4:6B"
+          EXPECTED_SHA256="8C:98:62:AB:C8:40:BD:97:51:60:C4:88:61:09:A8:77:29:A3:01:C3:3A:6C:51:05:C5:40:56:AA:E9:12:CF:16"
           ACTUAL_SHA256=$(keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android | awk '/SHA256:/{print $2; exit}')
           echo "Signing SHA256: $ACTUAL_SHA256"
           if [ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]; then
