@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build signed APK
+    name: Build APK
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -87,40 +87,28 @@ jobs:
           sed -i "s/versionName \"[^\"]*\"/versionName \"$NUM\"/" android/app/build.gradle
           grep -E "versionCode|versionName" android/app/build.gradle
 
-      - name: Prepare fixed signing key
-        env:
-          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+      - name: Prepare fixed debug key
         run: |
-          if [ -z "$SIGNING_PASSWORD" ]; then
-            echo "::error::Add GitHub secret SIGNING_PASSWORD first: Settings > Secrets and variables > Actions"
-            exit 1
-          fi
-          if [ ! -f signing.keystore ]; then
-            keytool -genkeypair -v -keystore signing.keystore -alias cashflow -keyalg RSA -keysize 2048 -validity 10000 -storepass "$SIGNING_PASSWORD" -keypass "$SIGNING_PASSWORD" -dname "CN=Cashflow Survival"
+          mkdir -p ~/.android
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v -keystore debug.keystore -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US"
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add signing.keystore
-            git commit -m "Add APK signing key [skip ci]"
+            git add debug.keystore
+            git commit -m "Add fixed debug key [skip ci]"
             git push origin HEAD:main
           fi
-          ls -l signing.keystore
+          cp debug.keystore ~/.android/debug.keystore
+          ls -l debug.keystore
 
-      - name: Build release APK
+      - name: Build APK
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease --stacktrace
+          ./gradlew assembleDebug --stacktrace
 
-      - name: Sign APK
-        env:
-          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
-        run: |
-          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          APK=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
-          echo "Signing $APK with $BUILD_TOOLS"
-          "$BUILD_TOOLS/zipalign" -p -f 4 "$APK" aligned.apk
-          "$BUILD_TOOLS/apksigner" sign --ks signing.keystore --ks-key-alias cashflow --ks-pass env:SIGNING_PASSWORD --key-pass env:SIGNING_PASSWORD --out "cashflow-survival-${APP_VERSION}.apk" aligned.apk
-          "$BUILD_TOOLS/apksigner" verify --verbose "cashflow-survival-${APP_VERSION}.apk"
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk "cashflow-survival-${APP_VERSION}.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
