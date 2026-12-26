@@ -1,185 +1,191 @@
-name: Build Android APK
+name: Build APK
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
 
-permissions:
-  contents: write
-
-concurrency:
-  group: android-apk
-  cancel-in-progress: true
-
 jobs:
   build:
-    name: Build APK
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      - uses: actions/checkout@v4
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: '17'
 
-      - name: Extract uploaded zip
-        run: |
-          rm -rf app-src www
-          mkdir app-src www
-          ZIP=$(ls cashflow-android-github-v*.zip 2>/dev/null | sort -V | tail -1)
-          if [ -z "$ZIP" ]; then ZIP=$(ls *.zip 2>/dev/null | head -1); fi
-          if [ -n "$ZIP" ]; then
-            echo "Using $ZIP"
-            unzip -o "$ZIP" -d app-src
-          else
-            cp index.html styles.css *.js app-src/
-          fi
-          cp app-src/index.html app-src/styles.css app-src/*.js www/
-          ls www
-
-      - name: Install Capacitor
-        run: |
-          npm init -y
-          npm install @capacitor/core@^7 @capacitor/cli@^7 @capacitor/android@^7 @capacitor/filesystem@^7 @capacitor/share@^7 @capacitor/local-notifications@^7
-
-      - name: Create Android project
-        run: |
-          cat > capacitor.config.json <<'JSON'
-          {
-            "appId": "com.nikirfan.cashflowsurvival",
-            "appName": "Cashflow Survival",
-            "webDir": "www"
-          }
-          JSON
-          npx cap add android
-          npx cap sync android
-
-      - name: Add Android widgets
-        run: |
-          if [ -d app-src/android-widget ]; then
-            cp -r app-src/android-widget/java/* android/app/src/main/java/
-            cp -r app-src/android-widget/res/* android/app/src/main/res/
-            python3 app-src/android-widget/patch_android.py android/app/src/main/AndroidManifest.xml
-          fi
-          find android/app/src/main/java -name "*.java" -print
-
-      - name: Set APK version
-        run: |
-          VERSION=$(grep -o 'v[0-9][0-9.]*' app-src/version.js | head -1)
-          NUM=${VERSION#v}
-          MAJOR=${NUM%%.*}
-          REST=${NUM#*.}
-          MINOR=${REST%%.*}
-          PATCH=${REST#*.}
-          if [ "$PATCH" = "$REST" ]; then PATCH=0; fi
-          PATCH=${PATCH%%.*}
-          CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))
-          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
-          sed -i "s/versionCode [0-9]*/versionCode $CODE/" android/app/build.gradle
-          sed -i "s/versionName \"[^\"]*\"/versionName \"$NUM\"/" android/app/build.gradle
-          grep -E "versionCode|versionName" android/app/build.gradle
-
-      - name: Prepare fixed debug key
-        run: |
-          mkdir -p ~/.android
-          KEY_SOURCE=""
-          valid_key() {
-            keytool -list -keystore "$1" -alias androiddebugkey -storepass android >/dev/null 2>&1
-          }
-          # 1. Key in repo root now
-          if [ -f debug.keystore ] && valid_key debug.keystore; then
-            cp debug.keystore ~/.android/debug.keystore
-            KEY_SOURCE="repo root (current)"
-          fi
-          # 2. Key deleted from repo but still in git history
-          if [ -z "$KEY_SOURCE" ]; then
-            for path in debug.keystore app-src/debug.keystore; do
-              for commit in $(git log --all --format=%H -- "$path"); do
-                if git cat-file -e "$commit:$path" 2>/dev/null; then
-                  git show "$commit:$path" > /tmp/recovered.keystore
-                  if valid_key /tmp/recovered.keystore; then
-                    cp /tmp/recovered.keystore ~/.android/debug.keystore
-                    KEY_SOURCE="repo history $path at ${commit:0:7}"
-                    break 2
-                  fi
-                fi
-              done
-            done
-          fi
-          # 3. Key inside uploaded zip
-          if [ -z "$KEY_SOURCE" ] && [ -f app-src/debug.keystore ] && valid_key app-src/debug.keystore; then
-            cp app-src/debug.keystore ~/.android/debug.keystore
-            KEY_SOURCE="uploaded zip"
-          fi
-          # 4. Key inside old zip committed in repo history
-          if [ -z "$KEY_SOURCE" ]; then
-            for commit in $(git log --all --format=%H -- '*.zip'); do
-              for zpath in $(git ls-tree -r --name-only "$commit" | grep -E '\.zip$' || true); do
-                git show "$commit:$zpath" > /tmp/old.zip 2>/dev/null || continue
-                if unzip -p /tmp/old.zip debug.keystore > /tmp/recovered.keystore 2>/dev/null \
-                    && valid_key /tmp/recovered.keystore; then
-                  cp /tmp/recovered.keystore ~/.android/debug.keystore
-                  KEY_SOURCE="old zip in repo history $zpath at ${commit:0:7}"
-                  break 2
-                fi
-              done
-            done
-          fi
-          if [ -z "$KEY_SOURCE" ]; then
-            echo "ERROR: No signing key found in repo, repo history, or zip."
-            echo "Refusing to generate new key. New key forces uninstall."
-            exit 1
-          fi
-          echo "Signing key source: $KEY_SOURCE"
-          EXPECTED_SHA256="8C:98:62:AB:C8:40:BD:97:51:60:C4:88:61:09:A8:77:29:A3:01:C3:3A:6C:51:05:C5:40:56:AA:E9:12:CF:16"
-          ACTUAL_SHA256=$(keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android | awk '/SHA256:/{print $2; exit}')
-          echo "Signing SHA256: $ACTUAL_SHA256"
-          if [ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]; then
-            echo "ERROR: Signing key changed. Expected $EXPECTED_SHA256"
-            echo "Refusing build. Different key forces uninstall and data loss."
-            exit 1
-          fi
-
-      - name: Save signing key to repo
-        run: |
-          if [ -f debug.keystore ] && cmp -s debug.keystore ~/.android/debug.keystore; then
-            echo "Signing key already saved in repo root"
-            exit 0
-          fi
-          cp ~/.android/debug.keystore debug.keystore
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add debug.keystore
-          git commit -m "Save fixed Android signing key [skip ci]" || exit 0
-          git push origin "HEAD:${{ github.ref_name }}" \
-            || echo "WARNING: could not push signing key. Keep debug.keystore in zip."
-
-      - name: Build APK
-        run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
-
-      - name: Rename APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk "cashflow-survival-${APP_VERSION}.apk"
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
-          name: cashflow-survival-${{ env.APP_VERSION }}-apk
-          path: cashflow-survival-${{ env.APP_VERSION }}.apk
-          if-no-files-found: error
-          retention-days: 14
+          gradle-version: '8.7'
+
+      - name: Unzip old project and v1.3.8 update
+        run: |
+          unzip -o travel-balance-project-v1.1.1.zip -d extracted
+          unzip -o travel-balance-v1.3.8-update.zip -d update
+          echo "--- gradle files in zip ---"
+          find extracted -name "*.gradle" -o -name "*.gradle.kts" | sort
+          MANIFEST=$(find extracted -path "*/app/src/main/AndroidManifest.xml" | awk '{print length, $0}' | sort -n | cut -d' ' -f2- | head -1)
+          if [ -n "$MANIFEST" ]; then
+            DIR=${MANIFEST%/app/src/main/AndroidManifest.xml}
+          else
+            FILE=$(find extracted -name "settings.gradle*" | awk '{print length, $0}' | sort -n | cut -d' ' -f2- | head -1)
+            if [ -z "$FILE" ]; then
+              echo "::error::Android project not found in travel-balance-project-v1.1.1.zip"
+              exit 1
+            fi
+            DIR=$(dirname "$FILE")
+          fi
+          if [ -f "$DIR/settings.gradle.kts" ]; then
+            SETTINGS="$DIR/settings.gradle.kts"
+          elif [ -f "$DIR/settings.gradle" ]; then
+            SETTINGS="$DIR/settings.gradle"
+          else
+            SETTINGS="$DIR/settings.gradle"
+            echo 'rootProject.name = "TravelBalance"' > "$SETTINGS"
+          fi
+          if [ -f "$DIR/app/build.gradle.kts" ]; then
+            APP_GRADLE="$DIR/app/build.gradle.kts"
+          else
+            APP_GRADLE="$DIR/app/build.gradle"
+          fi
+          echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
+          echo "SETTINGS_FILE=$SETTINGS" >> "$GITHUB_ENV"
+          echo "APP_GRADLE=$APP_GRADLE" >> "$GITHUB_ENV"
+          echo "Project folder: $DIR"
+          echo "--- settings file: $SETTINGS ---"
+          cat "$SETTINGS"
+          echo "--- app build file: $APP_GRADLE ---"
+          cat "$APP_GRADLE"
+          cp -r update/app/src/main/. "$DIR/app/src/main/"
+          ls "$DIR/app/src/main/java/com/nikirfan/travelbalance/"
+
+      - name: Register small widget, analytics and share image
+        run: |
+          python3 - <<'PYEOF'
+          import glob, os, re, sys
+          project = os.environ["PROJECT_DIR"]
+          manifest = os.path.join(project, "app/src/main/AndroidManifest.xml")
+          text = open(manifest).read()
+          changed = False
+          if "BalanceWidgetSmall" not in text:
+              receiver = (
+                  '        <receiver android:name=".BalanceWidgetSmall" '
+                  'android:exported="false" android:label="Travel Balance Small">\n'
+                  '            <intent-filter>\n'
+                  '                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n'
+                  '            </intent-filter>\n'
+                  '            <meta-data android:name="android.appwidget.provider" '
+                  'android:resource="@xml/widget_balance_small_info" />\n'
+                  '        </receiver>\n'
+              )
+              if "</application>" not in text:
+                  print("::error::AndroidManifest.xml has no closing application tag")
+                  sys.exit(1)
+              text = text.replace("</application>", receiver + "    </application>", 1)
+              changed = True
+              print("Small widget registered in manifest")
+          else:
+              print("Small widget already registered")
+          if "AnalyticsActivity" not in text:
+              activity = (
+                  '        <activity android:name=".AnalyticsActivity" '
+                  'android:exported="false" android:label="Analytics" />\n'
+              )
+              if "</application>" not in text:
+                  print("::error::AndroidManifest.xml has no closing application tag")
+                  sys.exit(1)
+              text = text.replace("</application>", activity + "    </application>", 1)
+              changed = True
+              print("Analytics registered in manifest")
+          else:
+              print("Analytics already registered")
+          if "ShareImageProvider" not in text:
+              provider = (
+                  '        <provider android:name=".ShareImageProvider" '
+                  'android:authorities="${applicationId}.shareprovider" '
+                  'android:exported="true" '
+                  'android:grantUriPermissions="true" />\n'
+              )
+              if "</application>" not in text:
+                  print("::error::AndroidManifest.xml has no closing application tag")
+                  sys.exit(1)
+              text = text.replace("</application>", provider + "    </application>", 1)
+              changed = True
+              print("Share image provider registered in manifest")
+          else:
+              print("Share image provider already registered")
+          if changed:
+              open(manifest, "w").write(text)
+          def set_attr(content, name, value):
+              pattern = r'android:' + name + r'="[^"]*"'
+              if re.search(pattern, content):
+                  return re.sub(pattern, 'android:%s="%s"' % (name, value), content, count=1)
+              return content.replace(
+                  "<appwidget-provider",
+                  '<appwidget-provider\n    android:%s="%s"' % (name, value), 1)
+          for path in glob.glob(os.path.join(project, "app/src/main/res/xml/*.xml")):
+              if path.endswith("widget_balance_small_info.xml"):
+                  continue
+              content = open(path).read()
+              if "appwidget-provider" not in content:
+                  continue
+              content = set_attr(content, "resizeMode", "horizontal|vertical")
+              content = set_attr(content, "minResizeWidth", "250dp")
+              content = set_attr(content, "minResizeHeight", "110dp")
+              open(path, "w").write(content)
+              print("Widget resize updated:", path)
+          PYEOF
+          grep -E "BalanceWidgetSmall|AnalyticsActivity|ShareImageProvider" "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+
+      - name: Register app module
+        run: |
+          if grep -Eq "include.*['\"]:?app['\"]" "$SETTINGS_FILE"; then
+            echo "app module already registered"
+          else
+            echo 'include(":app")' >> "$SETTINGS_FILE"
+            echo "app module added to settings"
+          fi
+          cat "$SETTINGS_FILE"
+
+      - name: Set version 1.3.8
+        run: |
+          perl -i -pe 's/(versionCode\s*=?\s*)\d+/${1}138/' "$APP_GRADLE"
+          perl -i -pe 's/(versionName\s*=?\s*")[^"]*"/$1 . "1.3.8\""/e' "$APP_GRADLE"
+          grep -E "versionCode|versionName" "$APP_GRADLE" || true
+
+      - name: Fix duplicate Kotlin
+        run: |
+          if [ "${APP_GRADLE##*.}" = "kts" ]; then
+            cat >> "$APP_GRADLE" <<'EOF'
+          configurations.all {
+              resolutionStrategy {
+                  force("org.jetbrains.kotlin:kotlin-stdlib:1.8.22")
+                  force("org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22")
+                  force("org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22")
+              }
+          }
+          EOF
+          else
+            cat >> "$APP_GRADLE" <<'EOF'
+          configurations.all {
+              resolutionStrategy {
+                  force 'org.jetbrains.kotlin:kotlin-stdlib:1.8.22'
+                  force 'org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22'
+                  force 'org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22'
+              }
+          }
+          EOF
+          fi
+
+      - name: Build debug APK
+        run: cd "$PROJECT_DIR" && gradle :app:assembleDebug
+
+      - name: Rename with release number
+        run: cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" travel-balance-v1.3.8.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: travel-balance-v1.3.8
+          path: travel-balance-v1.3.8.apk
