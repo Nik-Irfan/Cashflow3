@@ -22,8 +22,22 @@ jobs:
 
       - name: Unzip old project and v1.3.9 update
         run: |
-          unzip -o travel-balance-project-v1.1.1.zip -d extracted
-          unzip -o travel-balance-v1.3.9-update.zip -d update
+          echo "--- zip files in repo root ---"
+          ls -1 *.zip 2>/dev/null || echo "No zip files found"
+          BASE_ZIP=$(ls travel-balance-project*.zip 2>/dev/null | head -1)
+          UPDATE_ZIP=$(ls travel-balance-v1.3.9-update*.zip 2>/dev/null | head -1)
+          if [ -z "$BASE_ZIP" ]; then
+            echo "::error::Missing travel-balance-project-v1.1.1.zip in repo root. Upload it next to travel-balance-v1.3.9-update.zip, then run again."
+            exit 1
+          fi
+          if [ -z "$UPDATE_ZIP" ]; then
+            echo "::error::Missing travel-balance-v1.3.9-update.zip in repo root. Upload it next to travel-balance-project-v1.1.1.zip, then run again."
+            exit 1
+          fi
+          echo "Base zip: $BASE_ZIP"
+          echo "Update zip: $UPDATE_ZIP"
+          unzip -o "$BASE_ZIP" -d extracted
+          unzip -o "$UPDATE_ZIP" -d update
           echo "--- gradle files in zip ---"
           find extracted -name "*.gradle" -o -name "*.gradle.kts" | sort
           MANIFEST=$(find extracted -path "*/app/src/main/AndroidManifest.xml" | awk '{print length, $0}' | sort -n | cut -d' ' -f2- | head -1)
@@ -32,7 +46,7 @@ jobs:
           else
             FILE=$(find extracted -name "settings.gradle*" | awk '{print length, $0}' | sort -n | cut -d' ' -f2- | head -1)
             if [ -z "$FILE" ]; then
-              echo "::error::Android project not found in travel-balance-project-v1.1.1.zip"
+              echo "::error::Android project not found in base zip"
               exit 1
             fi
             DIR=$(dirname "$FILE")
