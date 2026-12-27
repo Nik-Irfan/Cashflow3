@@ -20,10 +20,10 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Unzip old project and v1.3.8 update
+      - name: Unzip old project and v1.3.9 update
         run: |
           unzip -o travel-balance-project-v1.1.1.zip -d extracted
-          unzip -o travel-balance-v1.3.8-update.zip -d update
+          unzip -o travel-balance-v1.3.9-update.zip -d update
           echo "--- gradle files in zip ---"
           find extracted -name "*.gradle" -o -name "*.gradle.kts" | sort
           MANIFEST=$(find extracted -path "*/app/src/main/AndroidManifest.xml" | awk '{print length, $0}' | sort -n | cut -d' ' -f2- | head -1)
@@ -149,10 +149,10 @@ jobs:
           fi
           cat "$SETTINGS_FILE"
 
-      - name: Set version 1.3.8
+      - name: Set version 1.3.9
         run: |
-          perl -i -pe 's/(versionCode\s*=?\s*)\d+/${1}138/' "$APP_GRADLE"
-          perl -i -pe 's/(versionName\s*=?\s*")[^"]*"/$1 . "1.3.8\""/e' "$APP_GRADLE"
+          perl -i -pe 's/(versionCode\s*=?\s*)\d+/${1}139/' "$APP_GRADLE"
+          perl -i -pe 's/(versionName\s*=?\s*")[^"]*"/$1 . "1.3.9\""/e' "$APP_GRADLE"
           grep -E "versionCode|versionName" "$APP_GRADLE" || true
 
       - name: Fix duplicate Kotlin
@@ -183,9 +183,9 @@ jobs:
         run: cd "$PROJECT_DIR" && gradle :app:assembleDebug
 
       - name: Rename with release number
-        run: cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" travel-balance-v1.3.8.apk
+        run: cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" travel-balance-v1.3.9.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: travel-balance-v1.3.8
-          path: travel-balance-v1.3.8.apk
+          name: travel-balance-v1.3.9
+          path: travel-balance-v1.3.9.apk
