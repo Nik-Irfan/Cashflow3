@@ -20,21 +20,38 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Unzip full v1.3.9 project
+      - name: Unzip full v1.3.11 project
         run: |
-          ls -1 travel-balance-v1.3.9-full.zip
+          ls -1 travel-balance-v1.3.11-full.zip
           rm -rf project
-          unzip -o travel-balance-v1.3.9-full.zip -d project
+          unzip -o travel-balance-v1.3.11-full.zip -d project
           ls project
-          ls project/app/src/main/java/com/nikirfan/travelbalance/
 
-      - name: Build debug APK
-        run: cd project && gradle :app:assembleDebug
+      - name: Build signed APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Missing GitHub secret KEYSTORE_BASE64"
+            exit 1
+          fi
+          if [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Missing GitHub secret KEYSTORE_PASSWORD"
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | tr -d ' \n\r\t' | base64 -d > project/signing.keystore
+          export KEYSTORE_PATH="$PWD/project/signing.keystore"
+          export KEY_ALIAS="travelbalance"
+          export KEY_PASSWORD="$KEYSTORE_PASSWORD"
+          keytool -list -keystore "$KEYSTORE_PATH" -alias "$KEY_ALIAS" -storepass "$KEYSTORE_PASSWORD" > /dev/null
+          cd project
+          gradle :app:assembleRelease
 
       - name: Rename with release number
-        run: cp project/app/build/outputs/apk/debug/app-debug.apk travel-balance-v1.3.9.apk
+        run: cp project/app/build/outputs/apk/release/app-release.apk travel-balance-v1.3.11.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: travel-balance-v1.3.9
-          path: travel-balance-v1.3.9.apk
+          name: travel-balance-v1.3.11
+          path: travel-balance-v1.3.11.apk
