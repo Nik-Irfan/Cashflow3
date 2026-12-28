@@ -20,11 +20,11 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Unzip full v1.3.11 project
+      - name: Unzip full v1.3.12 project
         run: |
-          ls -1 travel-balance-v1.3.11-full.zip
+          ls -1 travel-balance-v1.3.12-full.zip
           rm -rf project
-          unzip -o travel-balance-v1.3.11-full.zip -d project
+          unzip -o travel-balance-v1.3.12-full.zip -d project
           ls project
 
       - name: Build signed APK
@@ -48,9 +48,9 @@ jobs:
           gradle :app:assembleRelease
 
       - name: Rename with release number
-        run: cp project/app/build/outputs/apk/release/app-release.apk travel-balance-v1.3.11.apk
+        run: cp project/app/build/outputs/apk/release/app-release.apk travel-balance-v1.3.12.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: travel-balance-v1.3.11
-          path: travel-balance-v1.3.11.apk
+          name: travel-balance-v1.3.12
+          path: travel-balance-v1.3.12.apk
